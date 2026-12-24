@@ -23,23 +23,27 @@ Zoneregeling via de Adam; er staat altijd minstens één T22-radiator (220 × 60
 - **WP-buitenvoeler** leest hier 1,3–1,6 °C hoger dan de Cresta (bij −2,8 Cresta: −1,3 WP).
   Alle grenzen in de software gebruiken de WP-voeler.
 
-## 2. Opgelost: ID2-gaten rond defrosts (23–24 nov)
+## 2. Opgelost: ID2-gaten bij stand 7 (verklaring gecorrigeerd op 24 dec)
 
-- Symptoom: na een defrost bleven aanvoer en retour 1 tot 8 minuten bevroren; de regeling
+- Symptoom: aanvoer en retour 1 tot 8 minuten bevroren, vaak na een defrost; de regeling
   schakelde blind op (stand 8 bij "20 °C").
-- Oorzaak: na een defrost stuurt de unit ~10 min lang ongeveer één keer per rondje een extra
-  startbyte (`91 91 02 …`). De parser gooide dan het hele frame erachter weg; vaak was dat ID2.
-  Geen storing op de lijn (0 CRC-fouten).
-- Oplossing (`esphome/components/chofu_wp`): `91 91` wordt herkend (teller *Pomp dubbele start*),
-  na een vals begin worden de bytes opnieuw bekeken, en bij een echt ID2-gat wordt de stand
-  vastgehouden (> 15 s), worden temperaturen onbekend (> 120 s) en gaat de unit pas na 15 min uit.
-- Bevestigd 24 nov 19:42: temperatuurdata nooit ouder dan 2 s, ook na de defrost.
+- **Oorzaak: stand 7.** De ESP32 leest zijn eigen telegrammen terug. Het telegram voor verwarmen
+  op stand 7 is `19 02 08 01 07 00 33 91` en eindigt toevallig op `0x91`, de startbyte van een
+  pompframe. Het antwoord daarop (ID2, de temperaturen) ging daardoor elke keer verloren.
+- Eerder stond hier dat de buitenunit na een defrost een extra startbyte stuurt. Dat was fout.
+  Na een defrost loopt de stand op en komt hij langs 7; daarom leek het bij de defrost te horen.
+- Bewijs: alle vijf de gaten van 24 nov (03:22, 04:14, 05:06, 05:58, 06:26) vallen op de seconde
+  samen met stand 7, en de `91 91`-koppen van 24 nov liepen van 19:44:51 tot 19:55:11: exact de
+  periode op stand 7.
+- Gevonden door Aapjedotinfo (`76d2d1d`, 2 dec). Onze parser vangt het ook op, via een omweg.
+- Gevolg voor nacht 23→24 nov: ons eigen vangnet (60 s zonder ID2 → stand 0) zette de pomp telkens
+  uit zodra hij stand 7 bereikte. Dat verklaart de lage gemiddelde stand en de afkoeling.
 
 ## 3. Defrosts en kamertemperatuur
 
 | Nacht | Buiten (Cresta) | Kamer t.o.v. setpoint 18,5 | Aanvoer t.o.v. doel per defrostcyclus |
 |---|---|---|---|
-| 23→24 nov (oude firmware, ID2-gaten) | −0,2 tot −2,6 | zakte tot **−1,2** | 6–10 °C te laag, stand bleef ±3,5 |
+| 23→24 nov (stopte telkens op stand 7, zie §2) | −0,2 tot −2,6 | zakte tot **−1,2** | 6–10 °C te laag, stand bleef ±3,5 |
 | 24→25 nov (nieuwe firmware) | +0,7 tot −0,8 | **−0,1** | 1–4 °C te laag, herstel in 6–11 min |
 | 26→27 nov | −1 tot −2,9 | −0,1 tot **−0,3** | uren met defrost 3–5 °C, zonder ±1 °C |
 
@@ -49,7 +53,7 @@ Zoneregeling via de Adam; er staat altijd minstens één T22-radiator (220 × 60
   (doel 35). Bewust zo gelaten; demping kan via *Stap-interval* (180–240 s), *Maximale stand* 8,
   *Opschakelen pas onder stijging* 1,0–1,5, *Middeling aanvoer* laag.
 - Conclusie: bij deze temperaturen is een hogere stooklijn niet nodig; de kamer blijft binnen
-  0,3 °C. Het eerdere tekort kwam door de ID2-gaten, niet door de defrosts zelf.
+  0,3 °C. Het eerdere tekort kwam door het stoppen op stand 7 (§2), niet door de defrosts zelf.
 
 ## 4. Capaciteitsgrens (26–27 nov)
 
